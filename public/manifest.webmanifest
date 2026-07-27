@@ -1,0 +1,25 @@
+{
+  "name": "TierWatch",
+  "short_name": "TierWatch",
+  "description": "Classe les personnages d'un anime en tier list, episode par episode, et compare avec tes amis.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#e7f3ec",
+  "theme_color": "#328f97",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "maskable"
+    }
+  ]
+}
