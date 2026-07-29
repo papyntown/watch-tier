@@ -1,4 +1,5 @@
 import { createRouter as createTanStackRouter } from '@tanstack/react-router'
+import PendingSpinner from './components/PendingSpinner'
 import { routeTree } from './routeTree.gen'
 
 export function getRouter() {
@@ -7,6 +8,9 @@ export function getRouter() {
     scrollRestoration: true,
     defaultPreload: 'intent',
     defaultPreloadStaleTime: 0,
+    defaultPendingComponent: PendingSpinner,
+    defaultPendingMs: 300,
+    defaultPendingMinMs: 200,
   })
 
   return router

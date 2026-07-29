@@ -11,15 +11,18 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
+import { Route as MemberRouteImport } from './routes/_member'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as AuthenticatedAccountRouteImport } from './routes/_authenticated/account'
 import { Route as AuthenticatedAnimesRouteImport } from './routes/_authenticated/animes'
 import { Route as AuthVerifyRouteImport } from './routes/auth.verify'
-import { Route as AuthenticatedJoinCodeRouteImport } from './routes/_authenticated/join.$code'
+import { Route as JoinCodeRouteImport } from './routes/join.$code'
 import { Route as AuthenticatedSessionsIndexRouteImport } from './routes/_authenticated/sessions/index'
-import { Route as AuthenticatedSessionsSessionIdIndexRouteImport } from './routes/_authenticated/sessions/$sessionId/index'
-import { Route as AuthenticatedSessionsSessionIdAdminRouteImport } from './routes/_authenticated/sessions/$sessionId/admin'
+import { Route as MemberSessionsSessionIdIndexRouteImport } from './routes/_member/sessions/$sessionId/index'
+import { Route as MemberSessionsSessionIdAdminRouteImport } from './routes/_member/sessions/$sessionId/admin'
+import { Route as MemberSessionsSessionIdEpisodeEpisodeNumberRouteImport } from './routes/_member/sessions/$sessionId/episode.$episodeNumber'
+import { Route as MemberSessionsSessionIdEpisodeEpisodeNumberCompareRouteImport } from './routes/_member/sessions/$sessionId/episode.$episodeNumber_.compare'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -28,6 +31,10 @@ const IndexRoute = IndexRouteImport.update({
 } as any)
 const AuthenticatedRoute = AuthenticatedRouteImport.update({
   id: '/_authenticated',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MemberRoute = MemberRouteImport.update({
+  id: '/_member',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AboutRoute = AboutRouteImport.update({
@@ -55,10 +62,10 @@ const AuthVerifyRoute = AuthVerifyRouteImport.update({
   path: '/auth/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
-const AuthenticatedJoinCodeRoute = AuthenticatedJoinCodeRouteImport.update({
+const JoinCodeRoute = JoinCodeRouteImport.update({
   id: '/join/$code',
   path: '/join/$code',
-  getParentRoute: () => AuthenticatedRoute,
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AuthenticatedSessionsIndexRoute =
   AuthenticatedSessionsIndexRouteImport.update({
@@ -66,17 +73,29 @@ const AuthenticatedSessionsIndexRoute =
     path: '/sessions/',
     getParentRoute: () => AuthenticatedRoute,
   } as any)
-const AuthenticatedSessionsSessionIdIndexRoute =
-  AuthenticatedSessionsSessionIdIndexRouteImport.update({
+const MemberSessionsSessionIdIndexRoute =
+  MemberSessionsSessionIdIndexRouteImport.update({
     id: '/sessions/$sessionId/',
     path: '/sessions/$sessionId/',
-    getParentRoute: () => AuthenticatedRoute,
+    getParentRoute: () => MemberRoute,
   } as any)
-const AuthenticatedSessionsSessionIdAdminRoute =
-  AuthenticatedSessionsSessionIdAdminRouteImport.update({
+const MemberSessionsSessionIdAdminRoute =
+  MemberSessionsSessionIdAdminRouteImport.update({
     id: '/sessions/$sessionId/admin',
     path: '/sessions/$sessionId/admin',
-    getParentRoute: () => AuthenticatedRoute,
+    getParentRoute: () => MemberRoute,
+  } as any)
+const MemberSessionsSessionIdEpisodeEpisodeNumberRoute =
+  MemberSessionsSessionIdEpisodeEpisodeNumberRouteImport.update({
+    id: '/sessions/$sessionId/episode/$episodeNumber',
+    path: '/sessions/$sessionId/episode/$episodeNumber',
+    getParentRoute: () => MemberRoute,
+  } as any)
+const MemberSessionsSessionIdEpisodeEpisodeNumberCompareRoute =
+  MemberSessionsSessionIdEpisodeEpisodeNumberCompareRouteImport.update({
+    id: '/sessions/$sessionId/episode/$episodeNumber_/compare',
+    path: '/sessions/$sessionId/episode/$episodeNumber/compare',
+    getParentRoute: () => MemberRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -86,10 +105,12 @@ export interface FileRoutesByFullPath {
   '/account': typeof AuthenticatedAccountRoute
   '/animes': typeof AuthenticatedAnimesRoute
   '/auth/verify': typeof AuthVerifyRoute
-  '/join/$code': typeof AuthenticatedJoinCodeRoute
+  '/join/$code': typeof JoinCodeRoute
   '/sessions/': typeof AuthenticatedSessionsIndexRoute
-  '/sessions/$sessionId/admin': typeof AuthenticatedSessionsSessionIdAdminRoute
-  '/sessions/$sessionId/': typeof AuthenticatedSessionsSessionIdIndexRoute
+  '/sessions/$sessionId/admin': typeof MemberSessionsSessionIdAdminRoute
+  '/sessions/$sessionId/': typeof MemberSessionsSessionIdIndexRoute
+  '/sessions/$sessionId/episode/$episodeNumber': typeof MemberSessionsSessionIdEpisodeEpisodeNumberRoute
+  '/sessions/$sessionId/episode/$episodeNumber/compare': typeof MemberSessionsSessionIdEpisodeEpisodeNumberCompareRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -98,24 +119,29 @@ export interface FileRoutesByTo {
   '/account': typeof AuthenticatedAccountRoute
   '/animes': typeof AuthenticatedAnimesRoute
   '/auth/verify': typeof AuthVerifyRoute
-  '/join/$code': typeof AuthenticatedJoinCodeRoute
+  '/join/$code': typeof JoinCodeRoute
   '/sessions': typeof AuthenticatedSessionsIndexRoute
-  '/sessions/$sessionId/admin': typeof AuthenticatedSessionsSessionIdAdminRoute
-  '/sessions/$sessionId': typeof AuthenticatedSessionsSessionIdIndexRoute
+  '/sessions/$sessionId/admin': typeof MemberSessionsSessionIdAdminRoute
+  '/sessions/$sessionId': typeof MemberSessionsSessionIdIndexRoute
+  '/sessions/$sessionId/episode/$episodeNumber': typeof MemberSessionsSessionIdEpisodeEpisodeNumberRoute
+  '/sessions/$sessionId/episode/$episodeNumber/compare': typeof MemberSessionsSessionIdEpisodeEpisodeNumberCompareRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/_authenticated': typeof AuthenticatedRouteWithChildren
+  '/_member': typeof MemberRouteWithChildren
   '/about': typeof AboutRoute
   '/login': typeof LoginRoute
   '/_authenticated/account': typeof AuthenticatedAccountRoute
   '/_authenticated/animes': typeof AuthenticatedAnimesRoute
   '/auth/verify': typeof AuthVerifyRoute
-  '/_authenticated/join/$code': typeof AuthenticatedJoinCodeRoute
+  '/join/$code': typeof JoinCodeRoute
   '/_authenticated/sessions/': typeof AuthenticatedSessionsIndexRoute
-  '/_authenticated/sessions/$sessionId/admin': typeof AuthenticatedSessionsSessionIdAdminRoute
-  '/_authenticated/sessions/$sessionId/': typeof AuthenticatedSessionsSessionIdIndexRoute
+  '/_member/sessions/$sessionId/admin': typeof MemberSessionsSessionIdAdminRoute
+  '/_member/sessions/$sessionId/': typeof MemberSessionsSessionIdIndexRoute
+  '/_member/sessions/$sessionId/episode/$episodeNumber': typeof MemberSessionsSessionIdEpisodeEpisodeNumberRoute
+  '/_member/sessions/$sessionId/episode/$episodeNumber_/compare': typeof MemberSessionsSessionIdEpisodeEpisodeNumberCompareRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -130,6 +156,8 @@ export interface FileRouteTypes {
     | '/sessions/'
     | '/sessions/$sessionId/admin'
     | '/sessions/$sessionId/'
+    | '/sessions/$sessionId/episode/$episodeNumber'
+    | '/sessions/$sessionId/episode/$episodeNumber/compare'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -142,27 +170,34 @@ export interface FileRouteTypes {
     | '/sessions'
     | '/sessions/$sessionId/admin'
     | '/sessions/$sessionId'
+    | '/sessions/$sessionId/episode/$episodeNumber'
+    | '/sessions/$sessionId/episode/$episodeNumber/compare'
   id:
     | '__root__'
     | '/'
     | '/_authenticated'
+    | '/_member'
     | '/about'
     | '/login'
     | '/_authenticated/account'
     | '/_authenticated/animes'
     | '/auth/verify'
-    | '/_authenticated/join/$code'
+    | '/join/$code'
     | '/_authenticated/sessions/'
-    | '/_authenticated/sessions/$sessionId/admin'
-    | '/_authenticated/sessions/$sessionId/'
+    | '/_member/sessions/$sessionId/admin'
+    | '/_member/sessions/$sessionId/'
+    | '/_member/sessions/$sessionId/episode/$episodeNumber'
+    | '/_member/sessions/$sessionId/episode/$episodeNumber_/compare'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
+  MemberRoute: typeof MemberRouteWithChildren
   AboutRoute: typeof AboutRoute
   LoginRoute: typeof LoginRoute
   AuthVerifyRoute: typeof AuthVerifyRoute
+  JoinCodeRoute: typeof JoinCodeRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -179,6 +214,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof AuthenticatedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_member': {
+      id: '/_member'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof MemberRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/about': {
@@ -216,12 +258,12 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_authenticated/join/$code': {
-      id: '/_authenticated/join/$code'
+    '/join/$code': {
+      id: '/join/$code'
       path: '/join/$code'
       fullPath: '/join/$code'
-      preLoaderRoute: typeof AuthenticatedJoinCodeRouteImport
-      parentRoute: typeof AuthenticatedRoute
+      preLoaderRoute: typeof JoinCodeRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_authenticated/sessions/': {
       id: '/_authenticated/sessions/'
@@ -230,19 +272,33 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedSessionsIndexRouteImport
       parentRoute: typeof AuthenticatedRoute
     }
-    '/_authenticated/sessions/$sessionId/': {
-      id: '/_authenticated/sessions/$sessionId/'
+    '/_member/sessions/$sessionId/': {
+      id: '/_member/sessions/$sessionId/'
       path: '/sessions/$sessionId'
       fullPath: '/sessions/$sessionId/'
-      preLoaderRoute: typeof AuthenticatedSessionsSessionIdIndexRouteImport
-      parentRoute: typeof AuthenticatedRoute
+      preLoaderRoute: typeof MemberSessionsSessionIdIndexRouteImport
+      parentRoute: typeof MemberRoute
     }
-    '/_authenticated/sessions/$sessionId/admin': {
-      id: '/_authenticated/sessions/$sessionId/admin'
+    '/_member/sessions/$sessionId/admin': {
+      id: '/_member/sessions/$sessionId/admin'
       path: '/sessions/$sessionId/admin'
       fullPath: '/sessions/$sessionId/admin'
-      preLoaderRoute: typeof AuthenticatedSessionsSessionIdAdminRouteImport
-      parentRoute: typeof AuthenticatedRoute
+      preLoaderRoute: typeof MemberSessionsSessionIdAdminRouteImport
+      parentRoute: typeof MemberRoute
+    }
+    '/_member/sessions/$sessionId/episode/$episodeNumber': {
+      id: '/_member/sessions/$sessionId/episode/$episodeNumber'
+      path: '/sessions/$sessionId/episode/$episodeNumber'
+      fullPath: '/sessions/$sessionId/episode/$episodeNumber'
+      preLoaderRoute: typeof MemberSessionsSessionIdEpisodeEpisodeNumberRouteImport
+      parentRoute: typeof MemberRoute
+    }
+    '/_member/sessions/$sessionId/episode/$episodeNumber_/compare': {
+      id: '/_member/sessions/$sessionId/episode/$episodeNumber_/compare'
+      path: '/sessions/$sessionId/episode/$episodeNumber/compare'
+      fullPath: '/sessions/$sessionId/episode/$episodeNumber/compare'
+      preLoaderRoute: typeof MemberSessionsSessionIdEpisodeEpisodeNumberCompareRouteImport
+      parentRoute: typeof MemberRoute
     }
   }
 }
@@ -250,33 +306,46 @@ declare module '@tanstack/react-router' {
 interface AuthenticatedRouteChildren {
   AuthenticatedAccountRoute: typeof AuthenticatedAccountRoute
   AuthenticatedAnimesRoute: typeof AuthenticatedAnimesRoute
-  AuthenticatedJoinCodeRoute: typeof AuthenticatedJoinCodeRoute
   AuthenticatedSessionsIndexRoute: typeof AuthenticatedSessionsIndexRoute
-  AuthenticatedSessionsSessionIdAdminRoute: typeof AuthenticatedSessionsSessionIdAdminRoute
-  AuthenticatedSessionsSessionIdIndexRoute: typeof AuthenticatedSessionsSessionIdIndexRoute
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
   AuthenticatedAccountRoute: AuthenticatedAccountRoute,
   AuthenticatedAnimesRoute: AuthenticatedAnimesRoute,
-  AuthenticatedJoinCodeRoute: AuthenticatedJoinCodeRoute,
   AuthenticatedSessionsIndexRoute: AuthenticatedSessionsIndexRoute,
-  AuthenticatedSessionsSessionIdAdminRoute:
-    AuthenticatedSessionsSessionIdAdminRoute,
-  AuthenticatedSessionsSessionIdIndexRoute:
-    AuthenticatedSessionsSessionIdIndexRoute,
 }
 
 const AuthenticatedRouteWithChildren = AuthenticatedRoute._addFileChildren(
   AuthenticatedRouteChildren,
 )
 
+interface MemberRouteChildren {
+  MemberSessionsSessionIdAdminRoute: typeof MemberSessionsSessionIdAdminRoute
+  MemberSessionsSessionIdIndexRoute: typeof MemberSessionsSessionIdIndexRoute
+  MemberSessionsSessionIdEpisodeEpisodeNumberRoute: typeof MemberSessionsSessionIdEpisodeEpisodeNumberRoute
+  MemberSessionsSessionIdEpisodeEpisodeNumberCompareRoute: typeof MemberSessionsSessionIdEpisodeEpisodeNumberCompareRoute
+}
+
+const MemberRouteChildren: MemberRouteChildren = {
+  MemberSessionsSessionIdAdminRoute: MemberSessionsSessionIdAdminRoute,
+  MemberSessionsSessionIdIndexRoute: MemberSessionsSessionIdIndexRoute,
+  MemberSessionsSessionIdEpisodeEpisodeNumberRoute:
+    MemberSessionsSessionIdEpisodeEpisodeNumberRoute,
+  MemberSessionsSessionIdEpisodeEpisodeNumberCompareRoute:
+    MemberSessionsSessionIdEpisodeEpisodeNumberCompareRoute,
+}
+
+const MemberRouteWithChildren =
+  MemberRoute._addFileChildren(MemberRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
+  MemberRoute: MemberRouteWithChildren,
   AboutRoute: AboutRoute,
   LoginRoute: LoginRoute,
   AuthVerifyRoute: AuthVerifyRoute,
+  JoinCodeRoute: JoinCodeRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

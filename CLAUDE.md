@@ -194,6 +194,154 @@ les conflits entre sessions sur le meme anime).
   `session_characters` le referencant (donc seulement la session ou il a
   ete ajoute, pas automatiquement dans les autres sessions de la meme serie).
 
+## Editeur de tier list (Etape 6)
+- `src/server/tierlists/functions.ts` : `getTierListEditorData` (auto-cree
+  la `TierList` + 5 `Tiers` par defaut S/A/B/C/D a la premiere visite d'un
+  couple session+episode+user, comme le seeding de `session_characters` a
+  l'Etape 5), `setTierContents` (primitif unique de sauvegarde : remplace
+  tout le contenu ordonne d'un rang — deplacer un perso vers "non classes"
+  ne fait que l'omettre de la liste envoyee pour son rang d'origine, "non
+  classes" n'a pas de ligne en base, c'est l'absence de placement),
+  `createTier`/`updateTier`/`deleteTier`/`reorderTiers`, `setTierListStatus`.
+  Une `TierList` est proprietaire-unique (`userId`) : le controle d'acces
+  est un simple `tierList.userId === context.user.id` (`requireTierListOwner`),
+  pas besoin de verifier la membership de la session en plus.
+- `src/stores/tierListEditor.ts` (Zustand) : etat client ephemere de
+  l'editeur — `tiers`, et `containers` (map `'unranked' | String(tierId)`
+  -> ids de persos ordonnes). Optimiste pendant le drag (`moveCharacter`
+  appele depuis `onDragOver`), persiste vers `setTierContents` seulement a
+  `onDragEnd` (le rang source ET le rang destination, pour bien vider
+  l'ancien rang cote serveur).
+- `/sessions/$sessionId/episode/$episodeNumber` : editeur dnd-kit. Un seul
+  `PointerSensor` (`activationConstraint: { distance: 8 }`) gere souris et
+  tactile — pas de `TouchSensor` separe. Ids prefixes (`container:...` /
+  `character:...`) pour distinguer conteneurs et items dans dnd-kit (les
+  deux espaces d'ids se chevauchent sinon, ex. characterId 4 et tierId 4).
+  Reordonnancement des **rangs** (pas des persos) via boutons haut/bas
+  plutot que drag-and-drop — peu de rangs par liste, le drag-and-drop est
+  reserve a l'interaction principale (classer les persos).
+- Statut `validated`/`in_progress` : bouton bascule simple, pas de
+  verrouillage de l'edition apres validation (pas demande a cette etape).
+
+## Progression par episode (Etape 7)
+- `getTierListEditorData` (Etape 6) : a la creation d'une tier list, cherche
+  la **derniere** tier list anterieure du meme user+session (pas forcement
+  `episodeNumber - 1` : un membre peut sauter des episodes) et copie sa
+  structure de rangs + ses placements dans la nouvelle, avec remappage des
+  `tierId` (nouveaux rangs crees, pas reutilisation des lignes de
+  l'episode precedent — chaque `TierList` reste independante en base).
+  Les persos nouvellement debloques n'ont simplement pas de ligne
+  `placements` copiee -> ils apparaissent dans "non classes" sans logique
+  dediee. Le statut (`in_progress`/`validated`) n'est jamais copie : chaque
+  episode redemarre a `in_progress`.
+- `listMyTierListStatuses` (`src/server/tierlists/functions.ts`) : renvoie
+  les episodes deja commences par l'utilisateur courant pour une session
+  (numero + statut), affiches en pastilles sur `/sessions/$sessionId`.
+  L'input numerique "Episode" de cette page se pre-remplit avec
+  `dernier episode + 1` (reprendre "la ou on s'est arrete").
+- Le statut par membre reste volontairement limite a "moi-meme" a cette
+  etape ; la comparaison entre membres (statuts + tier lists des autres)
+  est le sujet de l'Etape 8, pas duplique ici.
+
+## Comparaison entre membres (Etape 8)
+- `getEpisodeComparison` (`src/server/tierlists/functions.ts`) : pour
+  chaque membre de la session, recupere sa tier list de l'episode donne
+  (si elle existe) et calcule un **rang normalise** par personnage = index
+  d'ordre (`order`) du rang qui le contient (0 = le plus haut). C'est ce
+  qui permet de comparer deux membres meme si leurs rangs ont des noms/
+  couleurs/nombre totalement differents (ex. "God Tier" vs "S") : seul
+  l'ordre relatif compte, pas le libelle.
+- Stats calculees uniquement sur les persos ranges par **au moins 2**
+  membres (sinon "ecart" n'a pas de sens) : `spread` = max(rang) -
+  min(rang) par perso ; "le plus clivant" = spread max ; "le plus
+  consensuel" = spread min ; "ecart de rang moyen" = moyenne des spreads
+  sur tous les persos compares. Ne pretend pas etre une vraie stat
+  (ex-aequo pas geres finement, `reduce` prend juste le premier trouve) —
+  suffisant pour une tier list entre amis, pas un outil de data science.
+- `/sessions/$sessionId/episode/$episodeNumber/compare` : deux vues
+  togglables, "cote a cote" (une colonne par membre, ses rangs empiles) et
+  "tableau" (lignes = persos, colonnes = membres, cellule = nom du rang du
+  membre pour ce perso, ou "—" si non classe/pas de tier list).
+- **Piege routing** : ce fichier est nomme
+  `episode.$episodeNumber_.compare.tsx` (underscore avant `.compare`), pas
+  `episode.$episodeNumber.compare.tsx`. Sans le `_`, TanStack Router traite
+  `compare` comme un enfant de la route `episode.$episodeNumber` (meme URL
+  cible), ce qui exige que le composant parent (l'editeur de tier list)
+  rende un `<Outlet/>` pour afficher l'enfant — sinon la page `/compare`
+  affiche silencieusement le contenu de l'EDITEUR au lieu de la
+  comparaison. Le `_` dit au generateur de routes "meme chemin d'URL, mais
+  route independante, pas de nesting parent/enfant". A appliquer a tout
+  futur fichier de route qui prolonge le chemin d'une route existante sans
+  vouloir en devenir un enfant visuel.
+
+## Acces invite (Etape 10)
+- Decision : seuls les vrais comptes (lien magique) peuvent creer une
+  session / importer un anime ; toute autre personne peut rejoindre une
+  session via son lien d'invitation sans creer de compte email, en tant
+  qu'"invite" (pseudo uniquement).
+- Un invite reste un `users` normal (`isGuest: true`, `email: null`,
+  `name` = pseudo) plutot qu'une identite 100% cookie a part — decision
+  prise pour eviter de toucher les FK `userId` de `memberships`,
+  `tierLists`, `placements` (deja NOT NULL vers `users.id`) : zero
+  migration sur ces tables, `authMiddleware` fonctionne tel quel puisqu'un
+  invite est juste une ligne `users` de plus.
+- `joinSessionAsGuest` (`src/server/sessions/functions.ts`) : cree la
+  ligne `users` invite + la `membership` + pose le cookie de session, dans
+  la meme requete. Pas de `authMiddleware` sur cette fonction (elle cree
+  justement la toute premiere session cookie de cet invite) — protegee
+  seulement par `originCheckMiddleware` + un rate-limit par IP (memes
+  primitives que `requestMagicLink`, Etape 2).
+- Deux groupes de routes paralleles a la racine : `_authenticated` (exige
+  un vrai compte — `context.auth.user?.isGuest` rejete en plus de
+  `!isAuthenticated`) pour `/sessions` (liste + creation), `/animes`,
+  `/account` ; `_member` (invite OU vrai compte, seul `isAuthenticated`
+  compte) pour tout `/sessions/$sessionId/*` (vue, editeur de tier list,
+  comparaison, admin). L'admin reste protegee par `requireSessionCreator`
+  cote serveur — un invite ne peut jamais etre createur, pas besoin de
+  gate supplementaire.
+- `/join/$code` (racine, hors `_authenticated`/`_member` : doit rester
+  accessible sans aucune session) : si `context.auth.isAuthenticated` est
+  deja vrai (compte ou invite), rejoint directement et redirige comme
+  avant. Sinon affiche un choix pseudo (invite) / lien vers `/login`
+  (compte existant, meme limite qu'a l'Etape 2 : recliquer le lien apres
+  connexion, pas de redirect-back).
+- `createSession` refuse explicitement `context.user.isGuest` (le garde de
+  route `_authenticated` suffirait normalement, mais les server functions
+  restent appelables directement — meme principe que `authMiddleware`
+  protegeant les RPC independamment de l'UI, cf. section Architecture).
+- Header : masque Sessions/Animes/Compte pour un invite (`auth.user.isGuest`),
+  affiche son pseudo a la place.
+
+## Piege critique : `pg`/`db` ne doit jamais etre importable cote client
+`src/db/client.ts` importe `pg` (driver Postgres), qui reference `Buffer`
+(global Node) au chargement du module (`postgres-bytea`, une dependance de
+`pg-types`). Si ce module est jamais importe/execute cote navigateur, ca
+plante immediatement avec `ReferenceError: Buffer is not defined` — et vu
+que l'evaluation d'un module ES est faite au chargement (pas seulement a
+l'appel), meme un import jamais utilise suffit a tout casser (hydratation
+React silencieusement cassee sur **toute l'app**, pas juste la page
+concernee).
+
+En mode dev, TanStack Start ne "strip" pas automatiquement les imports
+haut-de-fichier des `server/**/functions.ts` cote client (contrairement au
+corps des `.handler()` qui est bien scinde) — `db/client.ts` reste donc
+atteignable depuis n'importe quel fichier client import (route/composant)
+qui importe directement un fichier `server/**/functions.ts` (pattern
+utilise partout dans ce projet). Ca a fonctionné par chance pendant les
+etapes precedentes (cache de pre-bundling Vite qui evitait par hasard la
+ligne fautive de `postgres-bytea`) jusqu'a ce qu'un `rm -rf node_modules`
++ nouvelles dependances force un re-bundling qui l'a expose, cassant
+l'hydratation de **toutes** les pages (pas seulement les nouvelles).
+
+Fix definitif : `src/db/client.ts` commence par
+`import '@tanstack/react-start/server-only'` — marqueur a effet de bord
+reconnu par le plugin vite de TanStack Start (`import-protection`), qui
+remplace ce module par un stub vide des qu'un fichier cote client tente de
+l'importer (directement ou transitivement), au lieu de laisser le vrai
+`pg` être charge et planter. Si un futur module doit toucher `pg`/`db`
+directement (pas via `createServerFn`), lui ajouter le meme import en
+premiere ligne.
+
 ## Gotchas
 - `pnpm-workspace.yaml` doit garder un champ `packages:` (ici `["."]`)
   sinon `pnpm add` echoue avec "packages field missing or empty". Comme ce
@@ -206,12 +354,34 @@ les conflits entre sessions sur le meme anime).
   si deux versions de pnpm tournent sur la machine (store v10 vs v11).
   Fix : `rm -rf node_modules && pnpm install` pour relier au store courant.
 - Si le port 3000 est deja pris (ex. un autre `pnpm dev` ouvert), Vite
-  bascule sur 3001+ automatiquement.
+  bascule sur 3001+ automatiquement. Verifier `Get-NetTCPConnection -LocalPort
+  3000,3001` avant de lancer un nouveau `pnpm dev` : plusieurs instances
+  oubliees en arriere-plan finissent par se marcher dessus (cookies de session
+  partages entre ports sur `localhost`, logs entremeles).
+- Si le terminal du serveur dev se remplit d'un flot ininterrompu de lignes
+  `[vite] (client) [console.error] [Server] ...` qui s'auto-repetent et
+  grossissent sans fin : c'est une boucle de retroaction du pipe de console
+  du plugin devtools (un warning cote client re-remonte au serveur qui le
+  re-diffuse, etc.), pas un bug applicatif. Ca part typiquement d'une vraie
+  erreur ponctuelle (voir le piege `pg`/`Buffer` ci-dessus) — tuer le process
+  dev et relancer suffit une fois la cause racine corrigee ; sinon le log
+  n'en est qu'un symptome bruyant a ignorer.
 
 ## Etat du projet
 Voir `PLAN.md` pour la todo list detaillee par etape et son etat
-d'avancement. Etape courante : Etape 5 terminee — en attente de validation
-avant l'Etape 6 (editeur de tier list, coeur de l'app).
+d'avancement. Etape courante : Etapes 6-8 terminees (editeur de tier list, progression
+par episode, comparaison) + un sous-point de l'Etape 9 (error boundary
+stylee) + Etape 10 terminee (acces invite sans compte). L'utilisateur a
+demande d'enchainer les etapes de maniere autonome, sans attendre de
+validation a chaque etape (derogation ponctuelle a la regle habituelle
+"plan puis validation") ; l'Etape 10 elle-meme a ete validee explicitement
+avec l'utilisateur avant implementation (choix invite = ligne `users`
+plutot qu'identite 100% cookie, cf. section Acces invite). Reste de
+l'Etape 9 (icones PNG multi-tailles, vrai offline avec cache API/donnees,
+`pendingComponent`, passe accessibilite) volontairement mis en pause : ce
+sont des decisions d'architecture/scope (notamment la strategie de cache
+offline) qui meritent une validation explicite avant implementation, par
+la regle generale du projet (cf. section Notes).
 
 ## Notes
 - Pas de suppression du contenu genere par le CLI sans raison explicite.

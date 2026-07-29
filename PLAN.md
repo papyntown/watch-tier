@@ -73,26 +73,70 @@ les cases sont cochees au fur et a mesure.
       ces lignes a episode 1 pour tous les persos deja importes de la serie
 
 ## Etape 6 — Editeur de tier list (coeur de l'app)
-- [ ] Reprendre la maquette Claude Design (rangs editables + drag-and-drop)
-- [ ] Adapter le drag-and-drop au web tactile (dnd-kit)
-- [ ] N'afficher que les persos debloques pour l'episode courant (`firstAppearanceEpisode <= N`)
-- [ ] CRUD des rangs (ajout, renommage, couleur, ordre, suppression)
-- [ ] Sauvegarde de la tier list (user + session + episode) + validation
+- [x] Drag-and-drop des personnages entre rangs et vers "non classes"
+      (dnd-kit, `/sessions/$sessionId/episode/$episodeNumber`)
+- [x] Drag-and-drop tactile via `PointerSensor` (gere souris et tactile,
+      pas besoin de `TouchSensor` separe avec dnd-kit v6+)
+- [x] N'afficher que les persos debloques pour l'episode courant
+      (`firstAppearanceEpisode <= N`, filtre cote serveur)
+- [x] CRUD des rangs (ajout, renommage, couleur, suppression) — reordonnancement
+      via boutons haut/bas plutot que drag-and-drop des rangs eux-memes
+      (peu de rangs, le drag est reserve aux persos, cf. CLAUDE.md)
+- [x] Sauvegarde de la tier list (user + session + episode) + validation —
+      tier list auto-creee (5 rangs par defaut) a la premiere visite d'un
+      episode, sauvegarde immediate a chaque action (pas de bouton
+      "enregistrer" separe)
 
 ## Etape 7 — Progression episode par episode
-- [ ] Selecteur d'episode dans la session
-- [ ] Reporter les placements de l'episode N-1 vers N + ajouter les nouveaux persos debloques
-- [ ] Statut « valide / en cours » par membre et par episode
+- [x] Selecteur d'episode dans la session — champ numerique pre-rempli avec
+      le prochain episode non encore commence + liste des episodes deja
+      commences (pastille de statut, lien direct vers l'editeur)
+- [x] Reporter les placements de l'episode N-1 vers N + ajouter les nouveaux
+      persos debloques — reprend en fait la **derniere** tier list
+      anterieure existante (pas forcement N-1, au cas ou des episodes sont
+      sautes) ; nouveaux persos debloques = pas de placement -> tombent
+      dans "non classes" naturellement
+- [x] Statut « valide / en cours » par membre et par episode — visible pour
+      soi-meme sur la page de session (badge par episode) ; la vue
+      comparative entre membres est l'objet de l'Etape 8
 
 ## Etape 8 — Comparaison
-- [ ] Ecran comparaison des tier lists des membres pour un episode donne
-- [ ] Vue cote a cote / superposee
-- [ ] Stats : perso le plus clivant, consensus, ecart de rang moyen
+- [x] Ecran comparaison des tier lists des membres pour un episode donne —
+      `/sessions/$sessionId/episode/$episodeNumber/compare`
+- [x] Vue cote a cote (colonnes par membre) / superposee (tableau
+      personnage x membre), togglable
+- [x] Stats : perso le plus clivant, consensus, ecart de rang moyen — voir
+      CLAUDE.md pour la definition exacte (basee sur l'ordre des rangs,
+      pas leur nom)
 
 ## Etape 9 — Finitions PWA
 - [ ] Installabilite, icones (set complet multi-tailles/PNG), offline reel (cache API/donnees, gestion de mise a jour)
-- [ ] Etats de chargement / erreurs / vides
-- [ ] Passe responsive et accessibilite (cibles tactiles, contraste)
+- [x] Etats d'erreur — `errorComponent` sur la racine (`src/routes/__root.tsx`)
+      remplace la page generique "Something went wrong!" de TanStack Router
+      par une page stylee affichant `error.message` (deja redige en
+      francais cote serveur, ex. "Acces refuse.")
+- [ ] Etats de chargement / vides (restant : `pendingComponent` sur les
+      routes a chargement lent, ex. l'editeur de tier list)
+- [ ] Passe responsive et accessibilite (cibles tactiles, contraste) —
+      voir suggestion en cours pour l'editeur de tier list (clavier +
+      taille des boutons ↑/↓/Supprimer)
+
+## Etape 10 — Acces invite (sans compte)
+- [x] Decision : un invite est un vrai `users` (email nullable, `isGuest`),
+      pas une identite 100% cookie — zero changement de schema sur
+      memberships/tierLists/placements (cf. CLAUDE.md)
+- [x] `/join/$code` accessible sans etre connecte : formulaire pseudo ->
+      `joinSessionAsGuest` (cree le compte invite + rejoint + pose le
+      cookie de session), ou lien vers `/login` pour un compte existant
+- [x] Nouveau groupe de routes `_member` (invite ou compte, contrairement
+      a `_authenticated` qui exige un vrai compte) pour
+      `/sessions/$sessionId/*` (vue, editeur de tier list, comparaison,
+      admin) — seul `/sessions` (liste+creation), `/animes` et `/account`
+      restent sous `_authenticated`
+- [x] `createSession` refuse les invites (`context.user.isGuest`) ; seul un
+      vrai compte peut creer une session ou importer un anime
+- [x] Header : masque Sessions/Animes/Compte pour un invite, affiche son
+      pseudo a la place
 
 ## Backlog (hors etapes numerotees)
 - [ ] Remplacer l'envoi email console-log (Etape 2) par un vrai

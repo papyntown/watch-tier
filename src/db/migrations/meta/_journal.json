@@ -15,6 +15,13 @@
       "when": 1785187072530,
       "tag": "0001_keen_paladin",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1785271695752,
+      "tag": "0002_complex_ironclad",
+      "breakpoints": true
     }
   ]
 }

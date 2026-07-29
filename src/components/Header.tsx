@@ -4,7 +4,7 @@ import ThemeToggle from './ThemeToggle'
 interface HeaderProps {
   auth: {
     isAuthenticated: boolean
-    user: { email: string } | null
+    user: { email: string | null; name: string | null; isGuest: boolean } | null
   }
 }
 
@@ -31,7 +31,7 @@ export default function Header({ auth }: HeaderProps) {
           >
             Accueil
           </Link>
-          {auth.isAuthenticated ? (
+          {auth.user && !auth.user.isGuest ? (
             <>
               <Link
                 to="/sessions"
@@ -55,6 +55,8 @@ export default function Header({ auth }: HeaderProps) {
                 Compte
               </Link>
             </>
+          ) : auth.user?.isGuest ? (
+            <span className="nav-link">Invite : {auth.user.name}</span>
           ) : (
             <Link
               to="/login"

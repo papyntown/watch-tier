@@ -13,7 +13,10 @@ const THEME_INIT_SCRIPT = `(function(){try{var stored=window.localStorage.getIte
 // URLs de modules, donc un "/" mis en cache devient vite un HTML perime
 // hydrate contre un bundle JS a jour -> mismatch d'hydratation. En dev, ce
 // script desinstalle plutot tout SW deja enregistre et vide son cache.
-const SW_REGISTER_SCRIPT = `(function(){if(!('serviceWorker' in navigator))return;if(${import.meta.env.PROD}){window.addEventListener('load',function(){navigator.serviceWorker.register('/service-worker.js').catch(function(){});});}else{navigator.serviceWorker.getRegistrations().then(function(regs){regs.forEach(function(r){r.unregister();});});if(window.caches){caches.keys().then(function(keys){keys.forEach(function(k){caches.delete(k);});});}}})();`
+// En prod : gestion de mise a jour minimale (confirm() natif, pas de
+// composant toast dedie) -> skipWaiting puis reload au changement de
+// controller, pour eviter qu'une version perimee reste servie indefiniment.
+const SW_REGISTER_SCRIPT = `(function(){if(!('serviceWorker' in navigator))return;if(${import.meta.env.PROD}){window.addEventListener('load',function(){navigator.serviceWorker.register('/service-worker.js').then(function(reg){reg.addEventListener('updatefound',function(){var installing=reg.installing;if(!installing)return;installing.addEventListener('statechange',function(){if(installing.state==='installed'&&navigator.serviceWorker.controller){if(window.confirm('Nouvelle version disponible. Recharger maintenant ?')){installing.postMessage('SKIP_WAITING');}}});});}).catch(function(){});var refreshing=false;navigator.serviceWorker.addEventListener('controllerchange',function(){if(refreshing)return;refreshing=true;window.location.reload();});});}else{navigator.serviceWorker.getRegistrations().then(function(regs){regs.forEach(function(r){r.unregister();});});if(window.caches){caches.keys().then(function(keys){keys.forEach(function(k){caches.delete(k);});});}}})();`
 
 export const Route = createRootRoute({
   beforeLoad: async () => {
@@ -58,11 +61,12 @@ export const Route = createRootRoute({
       },
       {
         rel: 'apple-touch-icon',
-        href: '/icons/icon.svg',
+        href: '/icons/apple-touch-icon-180.png',
       },
     ],
   }),
   notFoundComponent: NotFound,
+  errorComponent: ErrorFallback,
   shellComponent: RootDocument,
 })
 
@@ -74,6 +78,27 @@ function NotFound() {
           <p className="island-kicker mb-2">404</p>
           <h1 className="demo-title mb-3 text-2xl">Page introuvable</h1>
           <p className="demo-muted mb-4">Cette page n'existe pas (ou plus).</p>
+          <a href="/" className="demo-button inline-flex">
+            Retour a l'accueil
+          </a>
+        </div>
+      </div>
+    </main>
+  )
+}
+
+// Remplace la page generique "Something went wrong!" de TanStack Router —
+// les erreurs metier (ex. requireSessionMembership qui rejette un acces
+// refuse) remontent ici via `error.message`, deja redigees en francais
+// cote serveur donc directement affichables.
+function ErrorFallback({ error }: { error: Error }) {
+  return (
+    <main className="page-wrap px-4 pb-8 pt-14">
+      <div className="demo-center">
+        <div className="demo-panel island-shell text-center">
+          <p className="island-kicker mb-2">Erreur</p>
+          <h1 className="demo-title mb-3 text-2xl">Un probleme est survenu</h1>
+          <p className="demo-muted mb-4">{error.message || 'Erreur inattendue.'}</p>
           <a href="/" className="demo-button inline-flex">
             Retour a l'accueil
           </a>

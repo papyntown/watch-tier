@@ -1,16 +1,19 @@
 import crypto from 'node:crypto'
 import { createServerFn } from '@tanstack/react-start'
+import { getRequestIP } from '@tanstack/react-start/server'
 import { and, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { db } from '../../db/client'
 import { characters, memberships, sessionCharacters, series, sessions, users } from '../../db/schema'
 import { authMiddleware, originCheckMiddleware } from '../auth/middleware'
+import { checkRateLimit } from '../auth/rate-limit'
+import { getAuthSession } from '../auth/session'
 
 function generateInviteCode() {
   return crypto.randomBytes(6).toString('base64url')
 }
 
-async function requireSessionMembership(sessionId: number, userId: number) {
+export async function requireSessionMembership(sessionId: number, userId: number) {
   const [membership] = await db
     .select()
     .from(memberships)
@@ -35,6 +38,8 @@ export const createSession = createServerFn({ method: 'POST' })
     }),
   )
   .handler(async ({ data, context }) => {
+    if (context.user.isGuest) throw new Error('Reserve aux comptes connectes.')
+
     return db.transaction(async (tx) => {
       const [createdSession] = await tx
         .insert(sessions)
@@ -73,6 +78,23 @@ export const createSession = createServerFn({ method: 'POST' })
     })
   })
 
+async function joinUserToSession(inviteCode: string, userId: number) {
+  const [session] = await db.select().from(sessions).where(eq(sessions.inviteCode, inviteCode)).limit(1)
+  if (!session) throw new Error('Code invalide.')
+
+  const [existingMembership] = await db
+    .select()
+    .from(memberships)
+    .where(and(eq(memberships.sessionId, session.id), eq(memberships.userId, userId)))
+    .limit(1)
+
+  if (!existingMembership) {
+    await db.insert(memberships).values({ sessionId: session.id, userId, role: 'member' })
+  }
+
+  return session
+}
+
 // Pas de originCheckMiddleware ici : cette fonction est aussi appelee
 // depuis le beforeLoad (SSR) de /join/$code, un appel serveur-vers-serveur
 // sans header Origin (meme raison que verifyMagicLink en Etape 2). La
@@ -80,29 +102,26 @@ export const createSession = createServerFn({ method: 'POST' })
 export const joinSessionByCode = createServerFn({ method: 'POST' })
   .middleware([authMiddleware])
   .validator(z.object({ inviteCode: z.string().min(1) }))
-  .handler(async ({ data, context }) => {
-    const [session] = await db
-      .select()
-      .from(sessions)
-      .where(eq(sessions.inviteCode, data.inviteCode))
-      .limit(1)
-    if (!session) throw new Error('Code invalide.')
+  .handler(async ({ data, context }) => joinUserToSession(data.inviteCode, context.user.id))
 
-    const [existingMembership] = await db
-      .select()
-      .from(memberships)
-      .where(
-        and(eq(memberships.sessionId, session.id), eq(memberships.userId, context.user.id)),
-      )
-      .limit(1)
-
-    if (!existingMembership) {
-      await db.insert(memberships).values({
-        sessionId: session.id,
-        userId: context.user.id,
-        role: 'member',
-      })
+// Cree un compte "invite" minimal (pseudo, pas d'email/mot de passe) et le
+// fait rejoindre la session dans la foulee, pour les personnes qui n'ont
+// pas de compte TierWatch. Pas d'authMiddleware ici : c'est justement ce
+// qui cree la premiere session cookie de cet invite.
+export const joinSessionAsGuest = createServerFn({ method: 'POST' })
+  .middleware([originCheckMiddleware])
+  .validator(z.object({ inviteCode: z.string().min(1), name: z.string().min(1).max(50) }))
+  .handler(async ({ data }) => {
+    const ip = getRequestIP() ?? 'unknown'
+    if (!checkRateLimit(`guest-join:${ip}`, 10, 5 * 60 * 1000)) {
+      throw new Error('Trop de tentatives, reessaie dans quelques minutes.')
     }
+
+    const [guest] = await db.insert(users).values({ name: data.name, isGuest: true }).returning()
+    const session = await joinUserToSession(data.inviteCode, guest.id)
+
+    const authSession = await getAuthSession()
+    await authSession.update({ userId: guest.id })
 
     return session
   })

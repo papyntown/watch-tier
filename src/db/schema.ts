@@ -9,10 +9,13 @@ import {
   unique,
 } from 'drizzle-orm/pg-core'
 
+// email nullable : les invites (isGuest) n'ont pas de compte email, juste
+// un pseudo (name) saisi a l'arrivee sur /join/$code.
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
-  email: text('email').notNull().unique(),
+  email: text('email').unique(),
   name: text('name'),
+  isGuest: boolean('is_guest').notNull().default(false),
   createdAt: timestamp('created_at').notNull().defaultNow(),
 })
 

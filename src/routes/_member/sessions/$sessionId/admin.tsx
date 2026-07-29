@@ -2,7 +2,7 @@ import { createFileRoute, useRouter } from '@tanstack/react-router'
 import { useState } from 'react'
 import { addManualCharacter, getSessionCharacters, updateCharacterEpisode } from '../../../../server/sessions/functions'
 
-export const Route = createFileRoute('/_authenticated/sessions/$sessionId/admin')({
+export const Route = createFileRoute('/_member/sessions/$sessionId/admin')({
   loader: ({ params }) => getSessionCharacters({ data: { sessionId: Number(params.sessionId) } }),
   component: SessionAdminPage,
 })
