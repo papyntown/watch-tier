@@ -14,6 +14,7 @@ export const searchAnilistAnime = createServerFn({ method: "GET" })
 export const listImportedSeries = createServerFn({ method: "GET" })
     .middleware([authMiddleware])
     .handler(async () => {
+        console.log("go");
         const { db } = await import("../../db/client");
 
         return db.select().from(series).orderBy(desc(series.createdAt));
